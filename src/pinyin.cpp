@@ -2179,6 +2179,28 @@ static bool _check_offset(PhoneticKeyMatrix & matrix, size_t offset) {
     return true;
 }
 
+/* find the first zero ChewingKey "'". */
+static size_t _compute_zero_start(PhoneticKeyMatrix & matrix, size_t offset) {
+    ChewingKey key; ChewingKeyRest key_rest;
+    const ChewingKey zero_key;
+
+    ssize_t index = offset - 1;
+    for (; index > 0; --index) {
+        const size_t size = matrix.get_column_size(index);
+
+        if (1 != size)
+            break;
+
+        matrix.get_item(index, 0, key, key_rest);
+        if (zero_key == key)
+            offset = index;
+        else
+            break;
+    }
+
+    return offset;
+}
+
 bool pinyin_guess_candidates(pinyin_instance_t * instance,
                              size_t offset,
                              guint sort_option) {
@@ -2193,13 +2215,20 @@ bool pinyin_guess_candidates(pinyin_instance_t * instance,
     if (0 == matrix.size())
         return false;
 
+    /* The caller offset may be one position past the zero ChewingKey "'".
+       Validate the normalized offset here. The search below stays anchored
+       at the caller offset, so that pinyin_choose_candidate(offset,
+       candidate) keeps round-tripping for such candidates. */
+    const size_t normalized_offset = _compute_zero_start(matrix, offset);
+    _check_offset(matrix, normalized_offset);
+
     instance->m_sort_option = sort_option;
 
     /* lookup the previous token here. */
     phrase_token_t prev_token = null_token;
 
     if (options & DYNAMIC_ADJUST) {
-        prev_token = _get_previous_token(instance, offset);
+        prev_token = _get_previous_token(instance, normalized_offset);
     }
 
     SingleGram merged_gram;
@@ -2220,8 +2249,6 @@ bool pinyin_guess_candidates(pinyin_instance_t * instance,
     PhraseIndexRanges addon_ranges;
     memset(addon_ranges, 0, sizeof(addon_ranges));
     context->m_addon_phrase_index->prepare_ranges(addon_ranges);
-
-    _check_offset(matrix, offset);
 
     /* matrix reserved one extra slot. */
     const size_t start = offset;
@@ -2979,28 +3006,6 @@ bool pinyin_get_pinyin_key_rest_length(pinyin_instance_t * instance,
                                        guint16 * length) {
     *length = key_rest->length();
     return true;
-}
-
-/* find the first zero ChewingKey "'". */
-static size_t _compute_zero_start(PhoneticKeyMatrix & matrix, size_t offset) {
-    ChewingKey key; ChewingKeyRest key_rest;
-    const ChewingKey zero_key;
-
-    ssize_t index = offset - 1;
-    for (; index > 0; --index) {
-        const size_t size = matrix.get_column_size(index);
-
-        if (1 != size)
-            break;
-
-        matrix.get_item(index, 0, key, key_rest);
-        if (zero_key == key)
-            offset = index;
-        else
-            break;
-    }
-
-    return offset;
 }
 
 /* when lookup offset:

@@ -544,7 +544,9 @@ bool pinyin_in_chewing_keyboard(pinyin_instance_t * instance,
 /**
  * pinyin_guess_candidates:
  * @instance: the pinyin instance.
- * @offset: the lookup offset.
+ * @offset: the lookup offset. The offset may point one position past a
+ *   zero ChewingKey (a separator, e.g. "'"); it is normalized back to the
+ *   preceding separator internally before the lookup.
  * @sort_option: the sort option.
  * @returns: whether a list of tokens are gotten.
  *
